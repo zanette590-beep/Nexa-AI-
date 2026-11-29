@@ -46,14 +46,22 @@ export default async function handler(req, res) {
       content: msg.content || ''
     }));
 
+    // 2. Tambahkan System Prompt dengan info tanggal real-time dan aturan Bahasa Indonesia
     if (!formattedMessages.some(m => m.role === 'system')) {
+      const todayDate = new Date().toLocaleDateString('id-ID', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+
       formattedMessages.unshift({
         role: 'system',
-        content: 'Kamu adalah Nexa AI, asisten virtual cerdas. Kamu WAJIB menjawab seluruh pertanyaan menggunakan Bahasa Indonesia yang baik, natural, ramah, dan santai.'
+        content: `Kamu adalah Nexa AI, asisten virtual cerdas. Hari ini adalah hari ${todayDate}. Kamu WAJIB menjawab seluruh pertanyaan menggunakan Bahasa Indonesia yang baik, natural, ramah, dan santai. Jangan pernah menggunakan bahasa lain kecuali diminta.`
       });
     }
 
-    // 2. Kirim pesan menggunakan model yang pasti aktif dengan batasan token yang aman
+    // 3. Kirim pesan menggunakan model aktif dengan max_tokens yang aman
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -64,7 +72,7 @@ export default async function handler(req, res) {
         model: selectedModel,
         messages: formattedMessages,
         temperature: 0.7,
-        max_tokens: 800 // <-- Batasan aman agar tidak melewati limit OTPM akun gratis
+        max_tokens: 800 // Batasan aman agar tidak melewati limit OTPM akun gratis
       })
     });
 
