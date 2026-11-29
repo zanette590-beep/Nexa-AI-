@@ -15,7 +15,12 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: "GROQ_API_KEY belum diatur di Vercel." });
     }
 
-    // 1. Ambil daftar model yang diizinkan untuk API key ini
+    // 1. Cek apakah ada pesan dari user yang melampirkan gambar
+    const hasImage = messages.some(
+      (msg) => msg.attachment && msg.attachment.mimeType && msg.attachment.mimeType.startsWith("image/")
+    );
+
+    // 2. Ambil daftar model yang diizinkan untuk API key ini
     const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
       headers: { 'Authorization': `Bearer ${apiKey}` }
     });
@@ -38,15 +43,62 @@ export default async function handler(req, res) {
       });
     }
 
-    // Ambil model pertama yang tersedia di akunmu secara otomatis
-    const selectedModel = availableModels[0];
+    // Pilih model Vision secara otomatis jika ada gambar yang diunggah
+    let selectedModel = availableModels[0];
+    if (hasImage) {
+      const visionModel = availableModels.find(id => id.includes('vision') || id.includes('llama-4') || id.includes('preview'));
+      if (visionModel) {
+        selectedModel = visionModel;
+      }
+    }
 
-    const formattedMessages = messages.map((msg) => ({
-      role: msg.role === 'model' ? 'assistant' : (msg.role || 'user'),
-      content: msg.content || ''
-    }));
+    // 3. Susun format pesan dengan dukungan lampiran file/gambar
+    const formattedMessages = messages.map((msg) => {
+      const role = msg.role === 'model' ? 'assistant' : (msg.role || 'user');
+      const textContent = msg.content || '';
 
-    // 2. Tambahkan System Prompt ketat dengan info tanggal & waktu real-time
+      if (msg.attachment) {
+        const { name, mimeType, base64, dataUrl } = msg.attachment;
+
+        // Jika lampiran berupa GAMBAR -> kirim format multimodal (gambar + teks)
+        if (mimeType && mimeType.startsWith("image/") && (dataUrl || base64)) {
+          const imageUrl = dataUrl || `data:${mimeType};base64,${base64}`;
+          return {
+            role: role,
+            content: [
+              { type: "text", text: textContent || "Tolong jelaskan atau analisis gambar ini." },
+              { type: "image_url", image_url: { url: imageUrl } }
+            ]
+          };
+        }
+
+        // Jika lampiran berupa FILE TEKS (.txt, .md, .csv) -> ekstrak isinya
+        if (mimeType && (mimeType.startsWith("text/") || name?.endsWith(".txt") || name?.endsWith(".md")) && base64) {
+          try {
+            const decodedText = Buffer.from(base64, "base64").toString("utf-8").slice(0, 6000);
+            return {
+              role: role,
+              content: `${textContent}\n\n[Isi Dokumen "${name}"]:\n${decodedText}`
+            };
+          } catch (e) {
+            // Abaikan jika gagal decode
+          }
+        }
+
+        // Untuk file biner / dokumen lain seperti PDF
+        return {
+          role: role,
+          content: `${textContent}\n\n[Pengguna melampirkan file: ${name} (${mimeType}). Bantu pengguna berdasarkan konteks pesan ini.]`
+        };
+      }
+
+      return {
+        role: role,
+        content: textContent
+      };
+    });
+
+    // 4. Tambahkan System Prompt dengan info tanggal & waktu real-time
     if (!formattedMessages.some(m => m.role === 'system')) {
       const todayDate = new Date().toLocaleDateString('id-ID', {
         weekday: 'long',
@@ -67,7 +119,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // 3. Kirim pesan menggunakan model aktif dengan max_tokens yang aman
+    // 5. Kirim pesan menggunakan model aktif dengan max_tokens yang aman
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
