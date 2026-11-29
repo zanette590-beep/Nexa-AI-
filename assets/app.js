@@ -619,6 +619,16 @@ $("#themeToggle")?.addEventListener("click", () => {
   localStorage.setItem("nexa_theme", document.body.classList.contains("light") ? "light" : "dark");
 });
 
+// --- FITUR HAPUS SEMUA RIWAYAT CHAT ---
+document.getElementById("clearHistoryBtn")?.addEventListener("click", () => {
+  if (confirm("Yakin ingin menghapus seluruh riwayat percakapan?")) {
+    state.chats = [];
+    state.activeId = null;
+    localStorage.removeItem("nexa_chats");
+    location.reload();
+  }
+});
+
 $("#shareChat")?.addEventListener("click", async () => {
   const chat = currentChat();
   if (!chat || !chat.messages.length) {
