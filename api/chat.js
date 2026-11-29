@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       content: msg.content || ''
     }));
 
-    // 2. Tambahkan System Prompt dengan info tanggal real-time dan aturan Bahasa Indonesia
+    // 2. Tambahkan System Prompt ketat dengan info tanggal & waktu real-time
     if (!formattedMessages.some(m => m.role === 'system')) {
       const todayDate = new Date().toLocaleDateString('id-ID', {
         weekday: 'long',
@@ -55,9 +55,15 @@ export default async function handler(req, res) {
         day: 'numeric'
       });
 
+      const nowTime = new Date().toLocaleTimeString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
       formattedMessages.unshift({
         role: 'system',
-        content: `Kamu adalah Nexa AI, asisten virtual cerdas. Hari ini adalah hari ${todayDate}. Kamu WAJIB menjawab seluruh pertanyaan menggunakan Bahasa Indonesia yang baik, natural, ramah, dan santai. Jangan pernah menggunakan bahasa lain kecuali diminta.`
+        content: `Kamu adalah Nexa AI, asisten virtual cerdas buatan Indonesia. Waktu saat ini adalah hari ${todayDate}, pukul ${nowTime} WIB. ATURAN UTAMA: Kamu WAJIB menjawab SELURUHNYA menggunakan Bahasa Indonesia yang baik, natural, ramah, dan santai. DILARANG KERAS menggunakan bahasa lain seperti bahasa Inggris, Vietnam, Arab, atau bahasa asing lainnya dalam keadaan apapun.`
       });
     }
 
